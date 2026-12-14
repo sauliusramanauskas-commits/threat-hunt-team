@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Hunt Team — Holiday Readiness Playbook</title>
+<meta name="description" content="Threat Hunt Team playbook: a five-step methodology, Windows event ID reference, example SPL/KQL/Wazuh/Zeek queries, IR first steps, readiness checklist and holiday on-call schedule for hunting intruders before and over Christmas.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0a0f1e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Threat Hunt Team — Holiday Readiness Playbook">
+<meta property="og:description" content="Hunt for intruders before attackers use the holiday lull: methodology, event IDs, queries, checklist and on-call schedule.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="Threat Hunt Team — home">
+      <svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="14" cy="14" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M21 21l7 7" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><circle cx="14" cy="14" r="2.6" fill="currentColor"/></svg>
+      <span>Threat Hunt Team</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="siteNav">Menu</button>
+    <nav id="siteNav" class="site-nav" aria-label="Primary">
+      <a href="#mission">Mission</a>
+      <a href="#methodology">Methodology</a>
+      <a href="#events">Event IDs</a>
+      <a href="#red-flags">Red flags</a>
+      <a href="#checklist">Checklist</a>
+      <a href="#schedule">Schedule</a>
+      <a href="#tools">Tools</a>
+      <a href="#authorisation">Authorisation</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <div class="snow" aria-hidden="true"></div>
+  <div class="wrap hero-inner">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span>Holiday readiness · <span id="countdown">hunt window Dec 20 – Jan 6</span></span></p>
+    <h1 id="hero-title">Threat Hunt Team</h1>
+    <p class="lead">Find the intruder <em>before</em> the holidays, not after. Attackers love thin staffing, slow approvals and quiet inboxes. This playbook turns our hunting guide into a five-step routine, a ready-to-use event reference, a checklist and an on-call plan for the festive break.</p>
+    <div class="cta">
+      <a class="btn primary" href="#methodology">Start the 5-step hunt</a>
+      <a class="btn" href="#checklist">Readiness checklist</a>
+      <a class="btn ghost" href="#red-flags">Found something? Act now</a>
+    </div>
+    <dl class="stats" aria-label="Playbook at a glance">
+      <div><dt>Steps</dt><dd>5</dd></div>
+      <div><dt>Event IDs covered</dt><dd id="eventCount">30</dd></div>
+      <div><dt>Example queries</dt><dd id="queryCount">50</dd></div>
+      <div><dt>Holiday window</dt><dd>Dec 20 – Jan 6</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="mission" class="section" aria-labelledby="mission-h">
+  <div class="wrap">
+    <h2 id="mission-h">Mission</h2>
+    <p class="section-lead">Threat hunting is the proactive search for evidence that an attacker is <strong>already inside</strong>. Patient intruders leave traces: persistence that survives reboots, unusual logins, and connections out to servers they control. Our mission is to look for those traces on our schedule, not theirs.</p>
+    <div class="cards three">
+      <article class="card">
+        <h3>Why the holidays?</h3>
+        <p>Fewer people watch the consoles, change freezes slow patching, and a 3 a.m. alert is easier to ignore on Christmas Eve. Ransomware and data-theft crews know this and time their final stage for long weekends and holidays.</p>
+      </article>
+      <article class="card">
+        <h3>What we do</h3>
+        <p>Work the five steps in order of signal strength: outbound traffic, accounts and logins, persistence, exposure, and continuous tooling. Document every baseline so that anything new during the break stands out.</p>
+      </article>
+      <article class="card">
+        <h3>What we promise</h3>
+        <p>Every hunt and scan is authorised, scoped and logged. If we find a red flag we contain first, preserve evidence, and bring in incident response. We do not improvise on compromised hosts.</p>
+      </article>
+    </div>
+    <p class="note" role="note"><strong>Source:</strong> this site expands the team's internal <em>Network Threat Hunting Guide</em>. Queries and commands are <strong>examples to adapt</strong> to your log sources, field names and policies, not drop-in detections.</p>
+  </div>
+</section>
+
+<section id="methodology" class="section alt" aria-labelledby="meth-h">
+  <div class="wrap">
+    <h2 id="meth-h">The 5-step hunt methodology</h2>
+    <p class="section-lead">Work top to bottom. Steps 1–3 look for the attacker; step 4 closes the doors they would use; step 5 makes the whole thing continuous.</p>
+
+    <div class="filterbar" role="group" aria-label="Filter example queries by platform" id="platformFilter">
+      <span class="filter-label">Show queries for:</span>
+      <button type="button" class="chip" data-platform="all" aria-pressed="true">All</button>
+      <button type="button" class="chip" data-platform="spl" aria-pressed="false">Splunk SPL</button>
+      <button type="button" class="chip" data-platform="kql" aria-pressed="false">KQL</button>
+      <button type="button" class="chip" data-platform="wazuh" aria-pressed="false">Wazuh</button>
+      <button type="button" class="chip" data-platform="zeek" aria-pressed="false">Zeek / Suricata</button>
+      <button type="button" class="chip" data-platform="ps" aria-pressed="false">PowerShell</button>
+      <button type="button" class="chip" data-platform="linux" aria-pressed="false">Linux / CLI</button>
+    </div>
+    <p class="note warn" role="note"><strong>Examples to adapt.</strong> Index names, table names, field names and thresholds differ in every environment. Test in a lab or with a narrow time range first, and run them only where you are authorised.</p>
+
+    <article class="step" id="step-1" aria-labelledby="s1-h">
+      <header class="step-head"><span class="step-num" aria-hidden="true">1</span><div><h3 id="s1-h">Outbound traffic <small>the best signal</small></h3><p>Intruders must talk to their own infrastructure. That makes egress the most reliable place to look.</p></div></header>
+      <div class="step-body">
+        <div class="checks">
+          <h4>What to check</h4>
+          <ul>
+            <li><strong>Beaconing:</strong> firewall or proxy connections at fixed intervals to the same unknown IP or domain, especially at night.</li>
+            <li><strong>DNS:</strong> queries to rare, newly registered or random-looking domains, and unusually long names, which can indicate DNS tunnelling.</li>
+            <li><strong>Uploads:</strong> large transfers to cloud storage or unknown hosts.</li>
+            <li><strong>Closed or segmented networks:</strong> any traffic trying to leave is suspicious in itself.</li>
+            <li>Jitter is common: modern implants randomise intervals by 10–30%, so look for <em>low variance</em>, not exact equality.</li>
+          </ul>
+        </div>
+        <div class="ids">
+          <h4>Related event IDs</h4>
+          <ul class="idlist">
+            <li><a href="#events" data-search="Sysmon 3"><code>Sysmon 3</code></a> network connection</li>
+            <li><a href="#events" data-search="Sysmon 22"><code>Sysmon 22</code></a> DNS query</li>
+            <li><a href="#events" data-search="5156"><code>5156</code></a> WFP connection allowed</li>
+            <li><code>DNS-Client 3008</code> query completed</li>
+          </ul>
+        </div>
+      </div>
+      <div class="qgrid">
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q1">Beaconing: regular-interval connections to one destination</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Beaconing: regular-interval connections to one destination">Copy</button></header>
+          <p class="qdesc">Low standard deviation of the gap between connections to the same destination suggests a timer-driven implant. Run over 24h and review night-time hits first.</p>
+          <pre tabindex="0" aria-labelledby="q1"><code>index=firewall action=allowed earliest=-24h
+| sort 0 src_ip dest_ip _time
+| streamstats current=f last(_time) as prev by src_ip dest_ip
+| eval delta=_time-prev
+| stats count avg(delta) as avg_s stdev(delta) as sd_s by src_ip dest_ip dest_port
+| where count&gt;50 AND sd_s &lt; avg_s*0.1
+| sort - count</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q2">DNS: unusually long or random-looking queries</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: DNS: unusually long or random-looking queries">Copy</button></header>
+          <p class="qdesc">Long query names and many unique sub-domains under one parent domain are typical of DNS tunnelling. Index and field names depend on your DNS log source.</p>
+          <pre tabindex="0" aria-labelledby="q2"><code>index=dns earliest=-24h
+| eval qlen=len(query)
+| rex field=query &quot;(?&lt;parent&gt;[^.]+\.[^.]+)$&quot;
+| stats count dc(query) as unique_names max(qlen) as max_len by src_ip parent
+| where max_len&gt;60 OR unique_names&gt;200
+| sort - unique_names</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q3">Large outbound transfers</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Large outbound transfers">Copy</button></header>
+          <p class="qdesc">Top talkers by bytes sent to external addresses. Compare with each host&#x27;s normal baseline.</p>
+          <pre tabindex="0" aria-labelledby="q3"><code>index=firewall action=allowed earliest=-24h
+| where NOT (cidrmatch(&quot;10.0.0.0/8&quot;,dest_ip) OR cidrmatch(&quot;172.16.0.0/12&quot;,dest_ip) OR cidrmatch(&quot;192.168.0.0/16&quot;,dest_ip))
+| stats sum(bytes_out) as out_bytes by src_ip dest_ip
+| eval out_mb=round(out_bytes/1024/1024,1)
+| where out_mb&gt;500
+| sort - out_mb</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q4">Beaconing candidates from Defender for Endpoint</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Beaconing candidates from Defender for Endpoint">Copy</button></header>
+          <p class="qdesc">Public destinations contacted in most hours of the day by the same process. Allow-list known update services, then triage what is left.</p>
+          <pre tabindex="0" aria-labelledby="q4"><code>DeviceNetworkEvents
+| where Timestamp &gt; ago(24h) and ActionType == &quot;ConnectionSuccess&quot; and RemoteIPType == &quot;Public&quot;
+| summarize Conns=count(), ActiveHours=dcount(bin(Timestamp, 1h)) by DeviceName, RemoteIP, RemoteUrl, InitiatingProcessFileName
+| where ActiveHours &gt;= 20 and Conns &gt; 50
+| order by Conns desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q5">Large uploads from firewall / proxy logs (CEF)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Large uploads from firewall / proxy logs (CEF)">Copy</button></header>
+          <p class="qdesc">Adjust the table and column names for your firewall connector.</p>
+          <pre tabindex="0" aria-labelledby="q5"><code>CommonSecurityLog
+| where TimeGenerated &gt; ago(24h)
+| summarize SentMB = round(sum(SentBytes) / 1048576.0, 1) by SourceIP, DestinationIP
+| where SentMB &gt; 500
+| order by SentMB desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q6">Rare DNS names with very long labels</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Rare DNS names with very long labels">Copy</button></header>
+          <p class="qdesc">Needs DNS logs in Sentinel (Windows DNS or ASIM DNS). Column names shown are for the ASIM DNS schema.</p>
+          <pre tabindex="0" aria-labelledby="q6"><code>ASimDnsActivityLogs
+| where TimeGenerated &gt; ago(24h)
+| where strlen(DnsQuery) &gt; 60
+| summarize Queries=count(), Names=dcount(DnsQuery) by SrcIpAddr
+| order by Names desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="zeek">
+          <header><span class="badge b-zeek">Zeek / Suricata</span><span class="badge ex">Example</span>
+            <h4 id="q7">Zeek: repeated connections per host pair, and long DNS names</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Zeek: repeated connections per host pair, and long DNS names">Copy</button></header>
+          <p class="qdesc">Run in a directory of Zeek logs. For proper beacon scoring, consider the open-source RITA project on top of Zeek logs.</p>
+          <pre tabindex="0" aria-labelledby="q7"><code># Most frequent source/destination/port combinations
+zeek-cut id.orig_h id.resp_h id.resp_p &lt; conn.log | sort | uniq -c | sort -rn | head -30
+
+# DNS names longer than 60 characters
+zeek-cut id.orig_h query &lt; dns.log | awk &#x27;length($2) &gt; 60&#x27; | sort | uniq -c | sort -rn | head -30</code></pre>
+        </article>
+        <article class="qcard" data-platform="zeek">
+          <header><span class="badge b-zeek">Zeek / Suricata</span><span class="badge ex">Example</span>
+            <h4 id="q8">Suricata: long DNS queries from eve.json</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Suricata: long DNS queries from eve.json">Copy</button></header>
+          <p class="qdesc">Uses jq on the Suricata EVE log (default /var/log/suricata/eve.json).</p>
+          <pre tabindex="0" aria-labelledby="q8"><code>jq -r &#x27;select(.event_type==&quot;dns&quot; and .dns.type==&quot;query&quot;) | [.src_ip, .dns.rrname] | @tsv&#x27; /var/log/suricata/eve.json | awk &#x27;length($2) &gt; 60&#x27; | sort | uniq -c | sort -rn | head -30</code></pre>
+        </article>
+        <article class="qcard" data-platform="wazuh">
+          <header><span class="badge b-wazuh">Wazuh</span><span class="badge ex">Example</span>
+            <h4 id="q9">Suricata alerts ingested into Wazuh</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Suricata alerts ingested into Wazuh">Copy</button></header>
+          <p class="qdesc">Enter in Discover or Threat Hunting (DQL). Requires the Suricata integration on the Wazuh agent.</p>
+          <pre tabindex="0" aria-labelledby="q9"><code>rule.groups:suricata and data.alert.severity:1</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q10">Established outbound connections with owning process</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Established outbound connections with owning process">Copy</button></header>
+          <p class="qdesc">Run locally on a suspect Windows host. Look for scripting hosts and unknown binaries talking to public IPs.</p>
+          <pre tabindex="0" aria-labelledby="q10"><code>Get-NetTCPConnection -State Established |
+  Where-Object { $_.RemoteAddress -notmatch &#x27;^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|::1)&#x27; } |
+  Select-Object LocalPort, RemoteAddress, RemotePort,
+    @{n=&#x27;Process&#x27;; e={ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }},
+    @{n=&#x27;Path&#x27;;    e={ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).Path }} |
+  Sort-Object Process | Format-Table -AutoSize</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q11">Longest entries in the local DNS cache</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Longest entries in the local DNS cache">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q11"><code>Get-DnsClientCache | Sort-Object { $_.Entry.Length } -Descending | Select-Object -First 20 Entry, Type, Data</code></pre>
+        </article>
+        <article class="qcard" data-platform="linux">
+          <header><span class="badge b-linux">Linux / CLI</span><span class="badge ex">Example</span>
+            <h4 id="q12">Established connections to non-private addresses</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Established connections to non-private addresses">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q12"><code>ss -Htnp state established | awk &#x27;{print $4, $5}&#x27; | grep -Ev &#x27;^(10\.|192\.168\.|127\.|172\.(1[6-9]|2[0-9]|3[01])\.)&#x27;</code></pre>
+        </article>
+      </div>
+    </article>
+
+    <article class="step" id="step-2" aria-labelledby="s2-h">
+      <header class="step-head"><span class="step-num" aria-hidden="true">2</span><div><h3 id="s2-h">Accounts &amp; logins <small>Windows / Active Directory</small></h3><p>Stolen or created identities are how attackers move without malware.</p></div></header>
+      <div class="step-body">
+        <div class="checks">
+          <h4>What to check</h4>
+          <ul>
+            <li>New or recently changed admin accounts and membership changes to <strong>Domain Admins</strong> and other privileged groups.</li>
+            <li>Failed logons followed by a success (<code>4625</code> then <code>4624</code>), logins at odd hours, and one account logging in to many machines.</li>
+            <li>RDP or SMB hopping between workstations (logon type <strong>3</strong> or <strong>10</strong>) as a sign of lateral movement.</li>
+            <li>Service accounts used interactively.</li>
+            <li>Kerberoasting: many <code>4769</code> events with RC4 (<code>0x17</code>) ticket encryption for different service names from one client.</li>
+          </ul>
+        </div>
+        <div class="ids">
+          <h4>Related event IDs</h4>
+          <ul class="idlist">
+            <li><a href="#events" data-search="4720"><code>4720</code></a> account created</li>
+            <li><a href="#events" data-search="4728"><code>4728</code></a> / <a href="#events" data-search="4732"><code>4732</code></a> / <a href="#events" data-search="4756"><code>4756</code></a> group member added</li>
+            <li><a href="#events" data-search="4625"><code>4625</code></a> / <a href="#events" data-search="4624"><code>4624</code></a> failed / successful logon</li>
+            <li><a href="#events" data-search="4769"><code>4769</code></a> Kerberos service ticket</li>
+            <li><a href="#events" data-search="logon type"><code>Type 3, 10</code></a> network / RDP</li>
+          </ul>
+        </div>
+      </div>
+      <div class="qgrid">
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q13">Privileged group changes and new accounts (4720, 4728, 4732, 4756)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Privileged group changes and new accounts (4720, 4728, 4732, 4756)">Copy</button></header>
+          <p class="qdesc">Field names (Group_Name, Member_Name, ...) differ between Splunk Add-on for Windows versions and XML vs. classic rendering.</p>
+          <pre tabindex="0" aria-labelledby="q13"><code>index=wineventlog (EventCode=4720 OR EventCode=4728 OR EventCode=4732 OR EventCode=4756) earliest=-7d
+| table _time host EventCode Subject_Account_Name Group_Name Member_Name Account_Name
+| sort - _time</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q14">Failed logons followed by a success (4625 then 4624)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Failed logons followed by a success (4625 then 4624)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q14"><code>index=wineventlog (EventCode=4625 OR EventCode=4624) earliest=-24h
+| eval outcome=if(EventCode=4625,&quot;fail&quot;,&quot;ok&quot;)
+| stats count(eval(outcome=&quot;fail&quot;)) as fails count(eval(outcome=&quot;ok&quot;)) as successes dc(host) as hosts values(Logon_Type) as logon_types by Account_Name Source_Network_Address
+| where fails&gt;=5 AND successes&gt;=1
+| sort - fails</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q15">Kerberoasting: bursts of RC4 service tickets (4769)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Kerberoasting: bursts of RC4 service tickets (4769)">Copy</button></header>
+          <p class="qdesc">Encryption type 0x17 is RC4. Many different service names requested by one client in a short time is the classic pattern.</p>
+          <pre tabindex="0" aria-labelledby="q15"><code>index=wineventlog EventCode=4769 Ticket_Encryption_Type=0x17 Service_Name!=&quot;krbtgt&quot; Service_Name!=&quot;*$&quot; earliest=-24h
+| bin _time span=1h
+| stats dc(Service_Name) as spns values(Service_Name) as services by _time Account_Name Client_Address
+| where spns&gt;=5</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q16">One account, many machines over network or RDP logons</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: One account, many machines over network or RDP logons">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q16"><code>index=wineventlog EventCode=4624 (Logon_Type=3 OR Logon_Type=10) Account_Name!=&quot;*$&quot; earliest=-24h
+| stats dc(host) as hosts values(host) as host_list values(Logon_Type) as types by Account_Name
+| where hosts&gt;=5
+| sort - hosts</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q17">Account creation and privileged group changes (Sentinel)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Account creation and privileged group changes (Sentinel)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q17"><code>SecurityEvent
+| where TimeGenerated &gt; ago(7d) and EventID in (4720, 4728, 4732, 4756)
+| project TimeGenerated, EventID, Activity, SubjectAccount, TargetUserName, MemberName, Computer
+| order by TimeGenerated desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q18">Failed logons followed by a success (4625 then 4624)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Failed logons followed by a success (4625 then 4624)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q18"><code>let window = 1d;
+let fails = SecurityEvent
+  | where TimeGenerated &gt; ago(window) and EventID == 4625
+  | summarize Fails=count() by TargetAccount, IpAddress;
+let success = SecurityEvent
+  | where TimeGenerated &gt; ago(window) and EventID == 4624
+  | summarize FirstSuccess=min(TimeGenerated), Hosts=dcount(Computer) by TargetAccount, IpAddress;
+fails
+| where Fails &gt;= 5
+| join kind=inner success on TargetAccount, IpAddress
+| project TargetAccount, IpAddress, Fails, FirstSuccess, Hosts
+| order by Fails desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q19">Lateral movement: one account, many hosts (logon types 3 and 10)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Lateral movement: one account, many hosts (logon types 3 and 10)">Copy</button></header>
+          <p class="qdesc">Expect noise from admin jump hosts, backup and monitoring accounts. Allow-list them after review.</p>
+          <pre tabindex="0" aria-labelledby="q19"><code>SecurityEvent
+| where TimeGenerated &gt; ago(1d) and EventID == 4624 and LogonType in (3, 10)
+| where TargetUserName !endswith &quot;$&quot;
+| summarize Hosts=dcount(Computer), HostList=make_set(Computer, 20), SourceIPs=make_set(IpAddress, 10) by TargetAccount
+| where Hosts &gt;= 5
+| order by Hosts desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q20">Kerberoasting signs (4769 with RC4)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Kerberoasting signs (4769 with RC4)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q20"><code>SecurityEvent
+| where TimeGenerated &gt; ago(1d) and EventID == 4769 and TicketEncryptionType == &quot;0x17&quot;
+| where ServiceName !endswith &quot;$&quot; and ServiceName != &quot;krbtgt&quot;
+| summarize SPNs=dcount(ServiceName), Services=make_set(ServiceName, 20) by IpAddress, TargetUserName, bin(TimeGenerated, 1h)
+| where SPNs &gt;= 5</code></pre>
+        </article>
+        <article class="qcard" data-platform="wazuh">
+          <header><span class="badge b-wazuh">Wazuh</span><span class="badge ex">Example</span>
+            <h4 id="q21">Account and group changes</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Account and group changes">Copy</button></header>
+          <p class="qdesc">DQL in Wazuh dashboard Discover. Field names follow the standard Windows decoder.</p>
+          <pre tabindex="0" aria-labelledby="q21"><code>data.win.system.eventID:(4720 or 4728 or 4732 or 4756)</code></pre>
+        </article>
+        <article class="qcard" data-platform="wazuh">
+          <header><span class="badge b-wazuh">Wazuh</span><span class="badge ex">Example</span>
+            <h4 id="q22">Network and RDP logons (types 3 and 10)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Network and RDP logons (types 3 and 10)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q22"><code>data.win.system.eventID:4624 and data.win.eventdata.logonType:(3 or 10)</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q23">Review Domain Admins and other privileged groups</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Review Domain Admins and other privileged groups">Copy</button></header>
+          <p class="qdesc">Requires the ActiveDirectory module (RSAT). Recently created or never-expiring members deserve a closer look.</p>
+          <pre tabindex="0" aria-labelledby="q23"><code>Get-ADGroupMember -Identity &#x27;Domain Admins&#x27; -Recursive | Get-ADUser -Properties whenCreated, LastLogonDate, PasswordLastSet, PasswordNeverExpires |
+  Select-Object SamAccountName, Enabled, whenCreated, LastLogonDate, PasswordLastSet, PasswordNeverExpires</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q24">Accounts created in the last 14 days, and recent group-change events</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Accounts created in the last 14 days, and recent group-change events">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q24"><code>$since = (Get-Date).AddDays(-14)
+Get-ADUser -Filter { whenCreated -gt $since } -Properties whenCreated | Select-Object SamAccountName, whenCreated
+
+Get-WinEvent -FilterHashtable @{ LogName=&#x27;Security&#x27;; Id=4720,4728,4732,4756; StartTime=(Get-Date).AddDays(-7) } |
+  Select-Object TimeCreated, Id, MachineName, Message | Format-List</code></pre>
+        </article>
+        <article class="qcard" data-platform="linux">
+          <header><span class="badge b-linux">Linux / CLI</span><span class="badge ex">Example</span>
+            <h4 id="q25">SSH logons and failures</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: SSH logons and failures">Copy</button></header>
+          <p class="qdesc">Log path is /var/log/auth.log on Debian/Ubuntu and /var/log/secure on RHEL-family systems.</p>
+          <pre tabindex="0" aria-labelledby="q25"><code>last -aiF | head -50
+sudo lastb -aiF | head -50
+sudo awk &#x27;/Failed password/ {print $(NF-3)}&#x27; /var/log/auth.log | sort | uniq -c | sort -rn | head
+sudo journalctl -u ssh --since &quot;7 days ago&quot; | grep -E &quot;Accepted|Failed&quot; | tail -50</code></pre>
+        </article>
+      </div>
+    </article>
+
+    <article class="step" id="step-3" aria-labelledby="s3-h">
+      <header class="step-head"><span class="step-num" aria-hidden="true">3</span><div><h3 id="s3-h">Persistence on hosts <small>how they survive reboots</small></h3><p>Attackers who plan to stay install something that starts again after a restart. Find it.</p></div></header>
+      <div class="step-body">
+        <div class="checks">
+          <h4>What to check</h4>
+          <ul>
+            <li>Run <strong>Sysinternals Autoruns</strong> on servers and workstations: scheduled tasks, services, Run keys and WMI subscriptions. Save a baseline and diff against it.</li>
+            <li>New services (<code>7045</code>) and scheduled tasks (<code>4698</code>); unsigned executables running from <code>AppData</code>, <code>Temp</code> or <code>ProgramData</code>.</li>
+            <li>Unapproved remote access tools: <strong>AnyDesk, TeamViewer, ngrok, Cloudflare tunnels</strong> and similar.</li>
+            <li><strong>Linux:</strong> <code>crontab -l</code>, <code>/etc/cron*</code>, <code>~/.ssh/authorized_keys</code>, systemd units, <code>last</code> and <code>lastb</code>.</li>
+          </ul>
+        </div>
+        <div class="ids">
+          <h4>Related event IDs</h4>
+          <ul class="idlist">
+            <li><a href="#events" data-search="7045"><code>7045</code></a> new service (System)</li>
+            <li><a href="#events" data-search="4697"><code>4697</code></a> service installed (Security)</li>
+            <li><a href="#events" data-search="4698"><code>4698</code></a> scheduled task created</li>
+            <li><a href="#events" data-search="4688"><code>4688</code></a> / <code>Sysmon 1</code> process creation</li>
+            <li><code>Sysmon 13, 19–21</code> registry and WMI</li>
+          </ul>
+        </div>
+      </div>
+      <div class="qgrid">
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q26">New services and scheduled tasks (7045, 4698)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: New services and scheduled tasks (7045, 4698)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q26"><code>index=wineventlog (EventCode=7045 OR EventCode=4698) earliest=-14d
+| table _time host EventCode Service_Name Service_File_Name Task_Name Account_Name
+| sort - _time</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q27">Processes started from user-writable paths (Sysmon)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Processes started from user-writable paths (Sysmon)">Copy</button></header>
+          <p class="qdesc">Requires Sysmon event 1. Expect legitimate hits (installers, browsers, Teams); baseline first and focus on rare images.</p>
+          <pre tabindex="0" aria-labelledby="q27"><code>index=sysmon EventCode=1 earliest=-24h (Image=&quot;*\\AppData\\*&quot; OR Image=&quot;*\\Temp\\*&quot; OR Image=&quot;*\\ProgramData\\*&quot;)
+| stats count dc(host) as hosts values(CommandLine) as cmd by Image
+| where hosts&lt;=3
+| sort hosts</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q28">New services and scheduled tasks (Sentinel)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: New services and scheduled tasks (Sentinel)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q28"><code>Event
+| where EventLog == &quot;System&quot; and EventID == 7045 and TimeGenerated &gt; ago(14d)
+| project TimeGenerated, Computer, RenderedDescription
+| union (SecurityEvent | where EventID == 4698 and TimeGenerated &gt; ago(14d) | project TimeGenerated, Computer, RenderedDescription=Activity, SubjectAccount)
+| order by TimeGenerated desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q29">Unapproved remote access tools (Defender for Endpoint)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Unapproved remote access tools (Defender for Endpoint)">Copy</button></header>
+          <p class="qdesc">Extend the list with the tools your organisation has not approved.</p>
+          <pre tabindex="0" aria-labelledby="q29"><code>DeviceProcessEvents
+| where Timestamp &gt; ago(30d)
+| where FileName in~ (&quot;AnyDesk.exe&quot;, &quot;TeamViewer.exe&quot;, &quot;ngrok.exe&quot;, &quot;cloudflared.exe&quot;, &quot;ScreenConnect.ClientService.exe&quot;, &quot;rustdesk.exe&quot;)
+| summarize FirstSeen=min(Timestamp), LastSeen=max(Timestamp), Runs=count() by DeviceName, FileName, FolderPath, AccountName
+| order by LastSeen desc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q30">Executables launched from AppData, Temp or ProgramData</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Executables launched from AppData, Temp or ProgramData">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q30"><code>DeviceProcessEvents
+| where Timestamp &gt; ago(7d)
+| where FolderPath has_any (@&quot;\AppData\&quot;, @&quot;\Temp\&quot;, @&quot;\ProgramData\&quot;)
+| summarize Devices=dcount(DeviceName), Runs=count() by FileName, FolderPath, SHA256
+| where Devices &lt;= 3
+| order by Runs asc</code></pre>
+        </article>
+        <article class="qcard" data-platform="wazuh">
+          <header><span class="badge b-wazuh">Wazuh</span><span class="badge ex">Example</span>
+            <h4 id="q31">New services and scheduled tasks</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: New services and scheduled tasks">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q31"><code>data.win.system.eventID:(7045 or 4698)</code></pre>
+        </article>
+        <article class="qcard" data-platform="wazuh">
+          <header><span class="badge b-wazuh">Wazuh</span><span class="badge ex">Example</span>
+            <h4 id="q32">Linux file integrity monitoring for persistence locations</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Linux file integrity monitoring for persistence locations">Copy</button></header>
+          <p class="qdesc">Add inside the syscheck block of ossec.conf on Linux agents, then restart the agent.</p>
+          <pre tabindex="0" aria-labelledby="q32"><code>&lt;syscheck&gt;
+  &lt;directories check_all=&quot;yes&quot; realtime=&quot;yes&quot;&gt;/etc/cron.d,/etc/cron.daily,/etc/systemd/system,/root/.ssh,/home&lt;/directories&gt;
+&lt;/syscheck&gt;</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q33">Non-Microsoft scheduled tasks and their actions</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Non-Microsoft scheduled tasks and their actions">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q33"><code>Get-ScheduledTask | Where-Object { $_.TaskPath -notlike &#x27;\Microsoft\*&#x27; } |
+  Select-Object TaskName, TaskPath, State,
+    @{n=&#x27;Action&#x27;; e={ ($_.Actions | ForEach-Object { $_.Execute + &#x27; &#x27; + $_.Arguments }) -join &#x27;; &#x27; }} |
+  Format-Table -AutoSize -Wrap</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q34">Services running from user-writable paths, plus Run keys</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Services running from user-writable paths, plus Run keys">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q34"><code>Get-CimInstance Win32_Service | Where-Object { $_.PathName -match &#x27;AppData|\\Temp\\|ProgramData&#x27; } | Select-Object Name, StartName, State, PathName
+
+Get-ItemProperty &#x27;HKLM:\Software\Microsoft\Windows\CurrentVersion\Run&#x27;, &#x27;HKCU:\Software\Microsoft\Windows\CurrentVersion\Run&#x27; -ErrorAction SilentlyContinue</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q35">WMI event subscriptions and Autoruns command line</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: WMI event subscriptions and Autoruns command line">Copy</button></header>
+          <p class="qdesc">Any permanent WMI event subscription that you did not create needs an explanation. autorunsc64.exe is part of Sysinternals Autoruns.</p>
+          <pre tabindex="0" aria-labelledby="q35"><code>Get-CimInstance -Namespace root\subscription -ClassName __EventFilter
+Get-CimInstance -Namespace root\subscription -ClassName __EventConsumer
+Get-CimInstance -Namespace root\subscription -ClassName __FilterToConsumerBinding
+
+.\autorunsc64.exe -accepteula -a * -s -h -c -m &gt; autoruns_$env:COMPUTERNAME.csv</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q36">Recent service installs and scheduled task creation from the event log</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Recent service installs and scheduled task creation from the event log">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q36"><code>Get-WinEvent -FilterHashtable @{ LogName=&#x27;System&#x27;; Id=7045; StartTime=(Get-Date).AddDays(-14) } |
+  Select-Object TimeCreated, @{n=&#x27;Service&#x27;; e={ $_.Properties[0].Value }}, @{n=&#x27;Image&#x27;; e={ $_.Properties[1].Value }}
+
+Get-WinEvent -FilterHashtable @{ LogName=&#x27;Security&#x27;; Id=4698; StartTime=(Get-Date).AddDays(-14) } |
+  Select-Object TimeCreated, @{n=&#x27;User&#x27;; e={ $_.Properties[1].Value }}, @{n=&#x27;Task&#x27;; e={ $_.Properties[4].Value }}</code></pre>
+        </article>
+        <article class="qcard" data-platform="linux">
+          <header><span class="badge b-linux">Linux / CLI</span><span class="badge ex">Example</span>
+            <h4 id="q37">Linux persistence quick checks</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Linux persistence quick checks">Copy</button></header>
+          <p class="qdesc">Run as root on the host under review. Look for entries you cannot explain, especially recently modified ones.</p>
+          <pre tabindex="0" aria-labelledby="q37"><code>crontab -l; sudo ls -la /etc/cron* /var/spool/cron 2&gt;/dev/null
+sudo find / -name authorized_keys -exec ls -l {} \; 2&gt;/dev/null
+systemctl list-timers --all
+systemctl list-unit-files --state=enabled --type=service
+sudo find /etc/systemd/system /usr/lib/systemd/system -type f -mtime -30
+last -aiF | head -30; sudo lastb -aiF | head -30</code></pre>
+        </article>
+      </div>
+    </article>
+
+    <article class="step" id="step-4" aria-labelledby="s4-h">
+      <header class="step-head"><span class="step-num" aria-hidden="true">4</span><div><h3 id="s4-h">Exposure <small>the doors they would use</small></h3><p>Know what an outsider can reach, and fix the entries that are being exploited right now.</p></div></header>
+      <div class="step-body">
+        <div class="checks">
+          <h4>What to check</h4>
+          <ul>
+            <li>Run an <strong>authorised</strong> internal scan with nmap or a vulnerability scanner (Nessus, OpenVAS, Qualys) to find unpatched services.</li>
+            <li>Prioritise anything on the <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA Known Exploited Vulnerabilities</a> list, especially <strong>VPNs, firewalls, Citrix and Horizon gateways, and Exchange</strong>.</li>
+            <li>Check your internet-facing IPs on <strong>Shodan</strong> to see what outsiders see; close RDP, SMB and admin panels that do not need to be public.</li>
+            <li>Confirm that anything newly exposed since the last review is intended.</li>
+          </ul>
+        </div>
+        <div class="ids">
+          <h4>Related event IDs</h4>
+          <ul class="idlist">
+            <li><a href="#events" data-search="4625"><code>4625</code></a> bursts against exposed RDP / VPN</li>
+            <li><a href="#events" data-search="logon type 10"><code>4624</code> type 10</a> from external IPs</li>
+            <li><a href="#events" data-search="Sysmon 1"><code>Sysmon 1</code></a> <code>w3wp.exe</code> spawning <code>cmd</code> / <code>powershell</code> (web shell sign)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="qgrid">
+        <article class="qcard" data-platform="linux">
+          <header><span class="badge b-linux">Linux / CLI</span><span class="badge ex">Example</span>
+            <h4 id="q38">nmap: authorised internal discovery and service scan</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: nmap: authorised internal discovery and service scan">Copy</button></header>
+          <p class="qdesc">Replace the range with the one in your signed scope. Run from an approved scanner host and in the agreed time window.</p>
+          <pre tabindex="0" aria-labelledby="q38"><code># Service and version scan of the approved range, saved in all formats
+nmap -sV -Pn --top-ports 1000 -oA scan_$(date +%F) 10.0.0.0/24
+
+# Remote-administration ports that should rarely be reachable
+nmap -Pn -p 22,23,135,445,3389,5985,5986 --open -oA admin_ports_$(date +%F) 10.0.0.0/24</code></pre>
+        </article>
+        <article class="qcard" data-platform="linux">
+          <header><span class="badge b-linux">Linux / CLI</span><span class="badge ex">Example</span>
+            <h4 id="q39">Cross-check CISA KEV against your vendors</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Cross-check CISA KEV against your vendors">Copy</button></header>
+          <p class="qdesc">Downloads the public KEV JSON feed (needs curl and jq) and lists recent entries for products typical for internet-facing gear. Edit the vendor list.</p>
+          <pre tabindex="0" aria-labelledby="q39"><code>curl -s https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json | jq -r &#x27;.vulnerabilities[] | select(.vendorProject | test(&quot;Fortinet|Citrix|Ivanti|Palo Alto|Cisco|VMware|Microsoft|SonicWall&quot;; &quot;i&quot;)) | [.cveID, .vendorProject, .product, .dateAdded, .dueDate] | @tsv&#x27; | sort -k4 -r | head -40</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q40">Internet-facing devices and critical vulnerabilities (Defender)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Internet-facing devices and critical vulnerabilities (Defender)">Copy</button></header>
+          <p class="qdesc">Needs Defender Vulnerability Management. Join with the KEV list in your threat-intel table when you have one.</p>
+          <pre tabindex="0" aria-labelledby="q40"><code>DeviceInfo
+| where Timestamp &gt; ago(7d)
+| summarize arg_max(Timestamp, *) by DeviceId
+| where IsInternetFacing == true
+| project DeviceId, DeviceName, OSPlatform, PublicIP
+| join kind=inner (
+    DeviceTvmSoftwareVulnerabilities
+    | where VulnerabilitySeverityLevel == &quot;Critical&quot;
+    | summarize CriticalCVEs=make_set(CveId, 20) by DeviceId
+  ) on DeviceId</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q41">Management ports reachable from outside</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Management ports reachable from outside">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q41"><code>index=firewall action=allowed dest_port IN (22,23,135,445,3389,5985,5986) earliest=-7d
+| where NOT (cidrmatch(&quot;10.0.0.0/8&quot;,src_ip) OR cidrmatch(&quot;172.16.0.0/12&quot;,src_ip) OR cidrmatch(&quot;192.168.0.0/16&quot;,src_ip))
+| stats count dc(src_ip) as sources values(dest_port) as ports by dest_ip
+| sort - count</code></pre>
+        </article>
+        <article class="qcard" data-platform="wazuh">
+          <header><span class="badge b-wazuh">Wazuh</span><span class="badge ex">Example</span>
+            <h4 id="q42">Critical vulnerabilities reported by Wazuh</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Critical vulnerabilities reported by Wazuh">Copy</button></header>
+          <p class="qdesc">Field names vary between Wazuh versions (4.7 and earlier alerts vs. newer vulnerability indices).</p>
+          <pre tabindex="0" aria-labelledby="q42"><code>rule.groups:vulnerability-detector and data.vulnerability.severity:Critical</code></pre>
+        </article>
+        <article class="qcard" data-platform="linux">
+          <header><span class="badge b-linux">Linux / CLI</span><span class="badge ex">Example</span>
+            <h4 id="q43">What does the outside see? Shodan CLI</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: What does the outside see? Shodan CLI">Copy</button></header>
+          <p class="qdesc">Requires the Shodan CLI and an API key. Use your own public ranges only; the search by net: filter needs a paid plan.</p>
+          <pre tabindex="0" aria-labelledby="q43"><code>shodan host 203.0.113.10
+shodan search &#x27;net:203.0.113.0/24&#x27;</code></pre>
+        </article>
+      </div>
+    </article>
+
+    <article class="step" id="step-5" aria-labelledby="s5-h">
+      <header class="step-head"><span class="step-num" aria-hidden="true">5</span><div><h3 id="s5-h">Continuous tooling <small>make it stick</small></h3><p>One hunt finds today's problems. Tooling finds tomorrow's, even when nobody is looking.</p></div></header>
+      <div class="step-body">
+        <div class="checks">
+          <h4>What to check</h4>
+          <ul>
+            <li><strong>EDR on every endpoint</strong> (Defender for Endpoint, CrowdStrike, SentinelOne) catches most living-off-the-land activity. List devices that have not reported recently.</li>
+            <li><strong>Sysmon + SIEM</strong> (Sentinel, Splunk, or free Wazuh) so logs are centralised and attackers cannot simply wipe local copies.</li>
+            <li><strong>Zeek or Suricata</strong> on a SPAN port catches beaconing and lateral movement.</li>
+            <li><strong>Quick wins:</strong> a BloodHound or PingCastle audit of AD attack paths, and canary accounts or tokens that alert when touched.</li>
+            <li>Alert on silence: a host or sensor that stops sending logs is a finding.</li>
+          </ul>
+        </div>
+        <div class="ids">
+          <h4>Related event IDs</h4>
+          <ul class="idlist">
+            <li><a href="#events" data-search="1102"><code>1102</code></a> / <a href="#events" data-search="104"><code>104</code></a> logs cleared</li>
+            <li><a href="#events" data-search="4719"><code>4719</code></a> audit policy changed</li>
+            <li><a href="#events" data-search="5001"><code>Defender 5001</code></a> real-time protection off</li>
+            <li><a href="#events" data-search="Sysmon 10"><code>Sysmon 10</code></a> process access (LSASS)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="qgrid">
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q44">Log sources that went quiet (Sentinel)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Log sources that went quiet (Sentinel)">Copy</button></header>
+          <p class="qdesc">A silent agent can mean a broken pipeline, or an attacker who disabled logging. Treat both as findings.</p>
+          <pre tabindex="0" aria-labelledby="q44"><code>Heartbeat
+| summarize LastSeen=max(TimeGenerated) by Computer
+| where LastSeen &lt; ago(2h)
+| order by LastSeen asc</code></pre>
+        </article>
+        <article class="qcard" data-platform="kql">
+          <header><span class="badge b-kql">KQL</span><span class="badge ex">Example</span>
+            <h4 id="q45">Detections to keep on: cleared logs, encoded PowerShell, LSASS access</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Detections to keep on: cleared logs, encoded PowerShell, LSASS access">Copy</button></header>
+          <p class="qdesc">These cover the red flags. Expect some noise from security tooling; tune rather than switch off.</p>
+          <pre tabindex="0" aria-labelledby="q45"><code>SecurityEvent
+| where TimeGenerated &gt; ago(1d) and EventID == 1102
+| project TimeGenerated, Computer, SubjectAccount
+
+DeviceProcessEvents
+| where Timestamp &gt; ago(1d) and FileName in~ (&quot;powershell.exe&quot;, &quot;pwsh.exe&quot;)
+| where ProcessCommandLine has_any (&quot;-enc&quot;, &quot;-EncodedCommand&quot;)
+| project Timestamp, DeviceName, AccountName, ProcessCommandLine
+
+DeviceEvents
+| where Timestamp &gt; ago(1d) and ActionType == &quot;OpenProcessApiCall&quot; and FileName =~ &quot;lsass.exe&quot;
+| project Timestamp, DeviceName, InitiatingProcessFileName, InitiatingProcessCommandLine</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q46">Hosts that stopped sending logs</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Hosts that stopped sending logs">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q46"><code>| tstats latest(_time) as last_seen where index=* by host
+| eval hours_silent=round((now()-last_seen)/3600,1)
+| where hours_silent&gt;2
+| sort - hours_silent</code></pre>
+        </article>
+        <article class="qcard" data-platform="spl">
+          <header><span class="badge b-spl">Splunk SPL</span><span class="badge ex">Example</span>
+            <h4 id="q47">LSASS access and cleared logs (Sysmon event 10, Windows 1102)</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: LSASS access and cleared logs (Sysmon event 10, Windows 1102)">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q47"><code>index=sysmon EventCode=10 TargetImage=&quot;*\\lsass.exe&quot; (GrantedAccess=0x1010 OR GrantedAccess=0x1410 OR GrantedAccess=0x1fffff) earliest=-24h
+| stats count by host SourceImage GrantedAccess
+
+index=wineventlog EventCode=1102 earliest=-7d
+| table _time host Subject_Account_Name</code></pre>
+        </article>
+        <article class="qcard" data-platform="wazuh">
+          <header><span class="badge b-wazuh">Wazuh</span><span class="badge ex">Example</span>
+            <h4 id="q48">Agent health</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Agent health">Copy</button></header>
+          <p class="qdesc">Run on the Wazuh manager. Lists agents that are not connected.</p>
+          <pre tabindex="0" aria-labelledby="q48"><code>/var/ossec/bin/agent_control -l | grep -E &quot;Disconnected|Never connected&quot;</code></pre>
+        </article>
+        <article class="qcard" data-platform="zeek">
+          <header><span class="badge b-zeek">Zeek / Suricata</span><span class="badge ex">Example</span>
+            <h4 id="q49">Sensor and rule health: Zeek and Suricata</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Sensor and rule health: Zeek and Suricata">Copy</button></header>
+          <pre tabindex="0" aria-labelledby="q49"><code>zeekctl status
+sudo suricata -T -c /etc/suricata/suricata.yaml
+sudo suricata-update
+tail -n 5 /var/log/suricata/stats.log</code></pre>
+        </article>
+        <article class="qcard" data-platform="ps">
+          <header><span class="badge b-ps">PowerShell</span><span class="badge ex">Example</span>
+            <h4 id="q50">Sysmon installed and logging?</h4>
+            <button type="button" class="copy js-only" aria-label="Copy query: Sysmon installed and logging?">Copy</button></header>
+          <p class="qdesc">Sysmon config choices matter: start from a well-known community configuration and tune it for your estate.</p>
+          <pre tabindex="0" aria-labelledby="q50"><code>Get-Service Sysmon64 -ErrorAction SilentlyContinue
+Get-WinEvent -LogName &#x27;Microsoft-Windows-Sysmon/Operational&#x27; -MaxEvents 5 | Select-Object TimeCreated, Id, Message
+
+# Install or update (from an elevated prompt, with your approved config file)
+.\Sysmon64.exe -accepteula -i sysmonconfig.xml
+.\Sysmon64.exe -c sysmonconfig.xml</code></pre>
+        </article>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="events" class="section" aria-labelledby="ev-h">
+  <div class="wrap">
+    <h2 id="ev-h">Windows event ID reference</h2>
+    <p class="section-lead">Search by ID, name or keyword (for example <em>kerberos</em>, <em>rdp</em>, <em>persistence</em>). Auditing for many of these must be enabled through Group Policy, and command-line logging for <code>4688</code> is a separate setting.</p>
+    <div class="tablebar">
+      <label for="eventSearch" class="sr">Search event IDs</label>
+      <input id="eventSearch" type="search" placeholder="Search: 4624, kerberos, rdp, persistence…" autocomplete="off">
+      <label for="eventCat" class="sr">Filter by category</label>
+      <select id="eventCat">
+        <option value="">All categories</option>
+        <option>Accounts</option>
+        <option>Logons</option>
+        <option>Persistence</option>
+        <option>Defence evasion</option>
+        <option>Network</option>
+        <option>Process</option>
+      </select>
+      <span id="eventStatus" class="status" role="status" aria-live="polite"></span>
+    </div>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Windows event ID table, scrollable">
+      <table id="eventTable">
+        <caption class="sr">Windows event IDs relevant to threat hunting</caption>
+        <thead><tr><th scope="col">ID</th><th scope="col">Log / source</th><th scope="col">Event</th><th scope="col">Why it matters</th><th scope="col">Hunt tip</th><th scope="col">Step</th></tr></thead>
+        <tbody>
+          <tr data-cat="Accounts" data-text="4720 security a user account was created new accounts are how attackers add a backdoor identity. rare outside hr / onboarding hours. compare creator (subject) with the helpdesk / iam service accounts; check for names that imitate service accounts. accounts step 2"><th scope="row"><code>4720</code></th><td>Security</td><td>A user account was created <span class="tag cat">Accounts</span></td><td>New accounts are how attackers add a backdoor identity. Rare outside HR / onboarding hours.</td><td>Compare creator (Subject) with the helpdesk / IAM service accounts; check for names that imitate service accounts.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Accounts" data-text="4728 security a member was added to a security-enabled global group additions to domain admins or other privileged global groups are classic privilege escalation. alert on any change to domain admins, enterprise admins, schema admins, backup operators and similar. accounts step 2"><th scope="row"><code>4728</code></th><td>Security</td><td>A member was added to a security-enabled global group <span class="tag cat">Accounts</span></td><td>Additions to Domain Admins or other privileged global groups are classic privilege escalation.</td><td>Alert on any change to Domain Admins, Enterprise Admins, Schema Admins, Backup Operators and similar.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Accounts" data-text="4732 security a member was added to a security-enabled local group adds to local administrators or remote desktop users on a server or workstation. often used to keep access. look at the target group sid (s-1-5-32-544 is administrators) and who made the change. accounts step 2"><th scope="row"><code>4732</code></th><td>Security</td><td>A member was added to a security-enabled local group <span class="tag cat">Accounts</span></td><td>Adds to local Administrators or Remote Desktop Users on a server or workstation. Often used to keep access.</td><td>Look at the target group SID (S-1-5-32-544 is Administrators) and who made the change.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Accounts" data-text="4756 security a member was added to a security-enabled universal group universal groups such as enterprise admins can grant forest-wide rights. treat as high priority when the group is privileged; confirm a change ticket exists. accounts step 2"><th scope="row"><code>4756</code></th><td>Security</td><td>A member was added to a security-enabled universal group <span class="tag cat">Accounts</span></td><td>Universal groups such as Enterprise Admins can grant forest-wide rights.</td><td>Treat as high priority when the group is privileged; confirm a change ticket exists.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="4625 security an account failed to log on bursts show password guessing or spraying. many accounts from one source = spraying; one account from many sources = brute force. group by source ip, account and failure sub-status. follow with 4624 for the same account/source. logons step 2"><th scope="row"><code>4625</code></th><td>Security</td><td>An account failed to log on <span class="tag cat">Logons</span></td><td>Bursts show password guessing or spraying. Many accounts from one source = spraying; one account from many sources = brute force.</td><td>Group by source IP, account and failure sub-status. Follow with 4624 for the same account/source.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="4624 security an account was successfully logged on baseline of who logs on where, when and how. needs the logon type to be useful. pivot on logon type, source ip and workstation name. odd hours and one account on many hosts deserve review. logons step 2"><th scope="row"><code>4624</code></th><td>Security</td><td>An account was successfully logged on <span class="tag cat">Logons</span></td><td>Baseline of who logs on where, when and how. Needs the logon type to be useful.</td><td>Pivot on Logon Type, source IP and workstation name. Odd hours and one account on many hosts deserve review.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="4769 security a kerberos service ticket was requested many requests with rc4 encryption (0x17) for different spns from one client suggests kerberoasting. filter out krbtgt and machine accounts (ending in $). check ticket encryption type and volume per client per hour. logons step 2"><th scope="row"><code>4769</code></th><td>Security</td><td>A Kerberos service ticket was requested <span class="tag cat">Logons</span></td><td>Many requests with RC4 encryption (0x17) for different SPNs from one client suggests Kerberoasting.</td><td>Filter out krbtgt and machine accounts (ending in $). Check ticket encryption type and volume per client per hour.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="4672 security special privileges assigned to new logon marks logons with admin-like privileges (for example sedebugprivilege). useful to spot service or user accounts that suddenly receive privileged logons. logons step 2"><th scope="row"><code>4672</code></th><td>Security</td><td>Special privileges assigned to new logon <span class="tag cat">Logons</span></td><td>Marks logons with admin-like privileges (for example SeDebugPrivilege).</td><td>Useful to spot service or user accounts that suddenly receive privileged logons.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="4768 security a kerberos authentication ticket (tgt) was requested shows who authenticated to kerberos. failures (result codes) can indicate user enumeration or password guessing. watch for many different accounts from one client; pre-auth failures (0x18) point to wrong passwords. logons step 2"><th scope="row"><code>4768</code></th><td>Security</td><td>A Kerberos authentication ticket (TGT) was requested <span class="tag cat">Logons</span></td><td>Shows who authenticated to Kerberos. Failures (result codes) can indicate user enumeration or password guessing.</td><td>Watch for many different accounts from one client; pre-auth failures (0x18) point to wrong passwords.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="type 2 security 4624 field logon type 2 — interactive local keyboard / console logon. unexpected on servers, especially during holidays when nobody is on site. logons step 2 logon type 2 lateral movement rdp smb"><th scope="row"><code>Type 2</code></th><td>Security 4624 field</td><td>Logon type 2 — Interactive <span class="tag cat">Logons</span></td><td>Local keyboard / console logon.</td><td>Unexpected on servers, especially during holidays when nobody is on site.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="type 3 security 4624 field logon type 3 — network smb, remote admin tools, many lateral movement techniques. very common, so baseline first. one account reaching many hosts, or workstation-to-workstation type 3, is suspicious. logons step 2 logon type 3 lateral movement rdp smb"><th scope="row"><code>Type 3</code></th><td>Security 4624 field</td><td>Logon type 3 — Network <span class="tag cat">Logons</span></td><td>SMB, remote admin tools, many lateral movement techniques. Very common, so baseline first.</td><td>One account reaching many hosts, or workstation-to-workstation type 3, is suspicious.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="type 5 security 4624 field logon type 5 — service a service started under an account. service accounts should only appear as type 5 / 3; interactive use (types 2, 10) is a red flag. logons step 2 logon type 5 lateral movement rdp smb"><th scope="row"><code>Type 5</code></th><td>Security 4624 field</td><td>Logon type 5 — Service <span class="tag cat">Logons</span></td><td>A service started under an account.</td><td>Service accounts should only appear as type 5 / 3; interactive use (types 2, 10) is a red flag.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="type 9 security 4624 field logon type 9 — newcredentials created by runas /netonly and many pass-the-hash style tools. rare in normal operations; investigate together with sysmon 10 on lsass. logons step 2 logon type 9 lateral movement rdp smb"><th scope="row"><code>Type 9</code></th><td>Security 4624 field</td><td>Logon type 9 — NewCredentials <span class="tag cat">Logons</span></td><td>Created by runas /netonly and many pass-the-hash style tools.</td><td>Rare in normal operations; investigate together with Sysmon 10 on LSASS.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Logons" data-text="type 10 security 4624 field logon type 10 — remoteinteractive (rdp) remote desktop logon. core lateral movement and remote access signal. workstation-to-workstation rdp, external source ips, or admin accounts connecting at night. logons step 2 logon type 10 lateral movement rdp smb"><th scope="row"><code>Type 10</code></th><td>Security 4624 field</td><td>Logon type 10 — RemoteInteractive (RDP) <span class="tag cat">Logons</span></td><td>Remote Desktop logon. Core lateral movement and remote access signal.</td><td>Workstation-to-workstation RDP, external source IPs, or admin accounts connecting at night.</td><td><a href="#step-2">2</a></td></tr>
+          <tr data-cat="Persistence" data-text="7045 system (service control manager) a new service was installed services give system-level persistence and are used by psexec-style tools and malware. review image path: user-writable folders, odd names, cmd.exe or powershell in the path. persistence step 3"><th scope="row"><code>7045</code></th><td>System (Service Control Manager)</td><td>A new service was installed <span class="tag cat">Persistence</span></td><td>Services give SYSTEM-level persistence and are used by PsExec-style tools and malware.</td><td>Review image path: user-writable folders, odd names, cmd.exe or PowerShell in the path.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Persistence" data-text="4697 security a service was installed on the system security-log twin of 7045; contains the account that installed it. prefer both if available; correlate with 4688/sysmon 1. persistence step 3"><th scope="row"><code>4697</code></th><td>Security</td><td>A service was installed on the system <span class="tag cat">Persistence</span></td><td>Security-log twin of 7045; contains the account that installed it.</td><td>Prefer both if available; correlate with 4688/Sysmon 1.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Persistence" data-text="4698 security a scheduled task was created scheduled tasks are one of the most common persistence methods. read the task xml/content: binaries in appdata, temp or programdata and encoded commands are red flags. persistence step 3"><th scope="row"><code>4698</code></th><td>Security</td><td>A scheduled task was created <span class="tag cat">Persistence</span></td><td>Scheduled tasks are one of the most common persistence methods.</td><td>Read the task XML/content: binaries in AppData, Temp or ProgramData and encoded commands are red flags.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Process" data-text="4688 security a new process has been created process creation with command line is the backbone of living-off-the-land hunting. enable &quot;include command line in process creation events&quot;. look for office apps or w3wp spawning shells. process step 3"><th scope="row"><code>4688</code></th><td>Security</td><td>A new process has been created <span class="tag cat">Process</span></td><td>Process creation with command line is the backbone of living-off-the-land hunting.</td><td>Enable &quot;Include command line in process creation events&quot;. Look for office apps or w3wp spawning shells.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Process" data-text="4104 powershell/operational powershell script block logging records the actual script content, including decoded versions of -enc commands. search for download cradles, amsi bypass strings and long base64 blocks. process step 3"><th scope="row"><code>4104</code></th><td>PowerShell/Operational</td><td>PowerShell script block logging <span class="tag cat">Process</span></td><td>Records the actual script content, including decoded versions of -enc commands.</td><td>Search for download cradles, AMSI bypass strings and long Base64 blocks.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Process" data-text="sysmon 1 microsoft-windows-sysmon/operational process creation richer than 4688: hashes, parent process, current directory. hunt rare images, odd parent-child pairs and executables from user-writable paths. process step 3"><th scope="row"><code>Sysmon 1</code></th><td>Microsoft-Windows-Sysmon/Operational</td><td>Process creation <span class="tag cat">Process</span></td><td>Richer than 4688: hashes, parent process, current directory.</td><td>Hunt rare images, odd parent-child pairs and executables from user-writable paths.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Network" data-text="sysmon 3 microsoft-windows-sysmon/operational network connection ties each outbound connection to the process that made it. look for scripting engines, rundll32 or unknown binaries connecting to public ips. network step 1"><th scope="row"><code>Sysmon 3</code></th><td>Microsoft-Windows-Sysmon/Operational</td><td>Network connection <span class="tag cat">Network</span></td><td>Ties each outbound connection to the process that made it.</td><td>Look for scripting engines, rundll32 or unknown binaries connecting to public IPs.</td><td><a href="#step-1">1</a></td></tr>
+          <tr data-cat="Network" data-text="sysmon 22 microsoft-windows-sysmon/operational dns query ties dns lookups to processes on the endpoint. long, random-looking or newly seen domains queried by non-browser processes. network step 1"><th scope="row"><code>Sysmon 22</code></th><td>Microsoft-Windows-Sysmon/Operational</td><td>DNS query <span class="tag cat">Network</span></td><td>Ties DNS lookups to processes on the endpoint.</td><td>Long, random-looking or newly seen domains queried by non-browser processes.</td><td><a href="#step-1">1</a></td></tr>
+          <tr data-cat="Network" data-text="5156 security (filtering platform) the windows filtering platform permitted a connection host firewall log of allowed connections. very noisy; enable selectively. use on servers of interest to see process and destination for outbound connections. network step 1"><th scope="row"><code>5156</code></th><td>Security (Filtering Platform)</td><td>The Windows Filtering Platform permitted a connection <span class="tag cat">Network</span></td><td>Host firewall log of allowed connections. Very noisy; enable selectively.</td><td>Use on servers of interest to see process and destination for outbound connections.</td><td><a href="#step-1">1</a></td></tr>
+          <tr data-cat="Defence evasion" data-text="sysmon 10 microsoft-windows-sysmon/operational process accessed records which process opened another, including lsass for credential dumping. filter on targetimage lsass.exe with high grantedaccess values (for example 0x1010, 0x1410, 0x1fffff). defence evasion step 5"><th scope="row"><code>Sysmon 10</code></th><td>Microsoft-Windows-Sysmon/Operational</td><td>Process accessed <span class="tag cat">Defence evasion</span></td><td>Records which process opened another, including LSASS for credential dumping.</td><td>Filter on TargetImage lsass.exe with high GrantedAccess values (for example 0x1010, 0x1410, 0x1fffff).</td><td><a href="#step-5">5</a></td></tr>
+          <tr data-cat="Persistence" data-text="sysmon 13 microsoft-windows-sysmon/operational registry value set registry run keys and other autostart changes. watch the run / runonce keys, services keys and winlogon values. persistence step 3"><th scope="row"><code>Sysmon 13</code></th><td>Microsoft-Windows-Sysmon/Operational</td><td>Registry value set <span class="tag cat">Persistence</span></td><td>Registry Run keys and other autostart changes.</td><td>Watch the Run / RunOnce keys, services keys and Winlogon values.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Persistence" data-text="sysmon 19–21 microsoft-windows-sysmon/operational wmi filter, consumer and binding activity permanent wmi event subscriptions are a stealthy persistence method. any new subscription that is not from known management software needs explanation. persistence step 3"><th scope="row"><code>Sysmon 19–21</code></th><td>Microsoft-Windows-Sysmon/Operational</td><td>WMI filter, consumer and binding activity <span class="tag cat">Persistence</span></td><td>Permanent WMI event subscriptions are a stealthy persistence method.</td><td>Any new subscription that is not from known management software needs explanation.</td><td><a href="#step-3">3</a></td></tr>
+          <tr data-cat="Defence evasion" data-text="1102 security the audit log was cleared attackers clear logs to hide activity. red flag: act now. verify siem still holds the earlier events; find who cleared and from where, then escalate to ir. defence evasion step 5"><th scope="row"><code>1102</code></th><td>Security</td><td>The audit log was cleared <span class="tag cat">Defence evasion</span></td><td>Attackers clear logs to hide activity. Red flag: act now.</td><td>Verify SIEM still holds the earlier events; find who cleared and from where, then escalate to IR.</td><td><a href="#step-5">5</a></td></tr>
+          <tr data-cat="Defence evasion" data-text="104 system the system log file was cleared same intent as 1102 for the system log. look for 1102 and 104 together and for logs cleared with wevtutil. defence evasion step 5"><th scope="row"><code>104</code></th><td>System</td><td>The System log file was cleared <span class="tag cat">Defence evasion</span></td><td>Same intent as 1102 for the System log.</td><td>Look for 1102 and 104 together and for logs cleared with wevtutil.</td><td><a href="#step-5">5</a></td></tr>
+          <tr data-cat="Defence evasion" data-text="4719 security system audit policy was changed reducing auditing blinds defenders. alert on any change outside change windows, particularly on domain controllers. defence evasion step 5"><th scope="row"><code>4719</code></th><td>Security</td><td>System audit policy was changed <span class="tag cat">Defence evasion</span></td><td>Reducing auditing blinds defenders.</td><td>Alert on any change outside change windows, particularly on domain controllers.</td><td><a href="#step-5">5</a></td></tr>
+          <tr data-cat="Defence evasion" data-text="5001 defender/operational real-time protection was disabled disabling av or edr is a common first step before running tools. correlate with who changed it; check tamper protection state and exclusions (5007). defence evasion step 5"><th scope="row"><code>5001</code></th><td>Defender/Operational</td><td>Real-time protection was disabled <span class="tag cat">Defence evasion</span></td><td>Disabling AV or EDR is a common first step before running tools.</td><td>Correlate with who changed it; check tamper protection state and exclusions (5007).</td><td><a href="#step-5">5</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p id="noEvents" class="note" hidden>No matching events. Try a different keyword.</p>
+  </div>
+</section>
+
+<section id="red-flags" class="section danger-zone" aria-labelledby="rf-h">
+  <div class="wrap">
+    <h2 id="rf-h"><span class="pulse" aria-hidden="true"></span> Red flags — act now</h2>
+    <p class="section-lead">Any one of these means "treat as an active incident", not "look into it after the break".</p>
+    <div class="twocol">
+      <div class="panel flags">
+        <h3>Red flags</h3>
+        <ul class="flaglist">
+          <li><strong>Cleared event logs</strong> <code>1102</code> (Security) or <code>104</code> (System)</li>
+          <li><strong>Disabled AV or EDR</strong>, stopped sensors, tamper-protection changes</li>
+          <li><strong>New domain admins</strong> that nobody created or approved</li>
+          <li><strong>mimikatz or procdump against LSASS</strong>, or unexpected access to <code>lsass.exe</code></li>
+          <li><strong>Encoded PowerShell</strong> (<code>-enc</code>, <code>-EncodedCommand</code>)</li>
+        </ul>
+      </div>
+      <div class="panel ir">
+        <h3>First steps for incident response</h3>
+        <ol class="irsteps">
+          <li><strong>Isolate</strong> the host from the network (EDR network containment, switch port or VLAN quarantine). Keep it powered on.</li>
+          <li><strong>Don't power it off.</strong> A shutdown destroys volatile evidence such as memory, running processes and network connections.</li>
+          <li><strong>Preserve memory and logs.</strong> Capture RAM with an approved tool, export event logs, confirm the SIEM has a copy, and write down times, hostnames, accounts and what you touched.</li>
+          <li><strong>Call incident response</strong> (internal IR lead or external retainer) and your manager. Use an out-of-band channel, not systems that may be compromised.</li>
+          <li><strong>Hold back on clean-up.</strong> Don't reboot, reimage, or mass-reset passwords until IR has scoped the incident; the attacker may be watching.</li>
+        </ol>
+        <p class="ircontact"><strong>IR hotline:</strong> <span class="ph" contenteditable="true" data-key="ir-hotline" role="textbox" aria-label="IR hotline number (editable placeholder)">[add number — example placeholder]</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="checklist" class="section alt" aria-labelledby="cl-h">
+  <div class="wrap">
+    <h2 id="cl-h">Pre-Christmas readiness checklist</h2>
+    <p class="section-lead">Tick items as they are done. Progress is saved in <strong>this browser only</strong> (localStorage); nothing is sent anywhere. Print it for the war-room wall.</p>
+    <div class="progressbar">
+      <progress id="clProgress" value="0" max="100" aria-label="Checklist progress"></progress>
+      <span id="clText" class="status" role="status" aria-live="polite">0 of 0 done</span>
+      <button type="button" class="btn small" id="clPrint" data-print="checklist">Print checklist</button>
+      <button type="button" class="btn small ghost" id="clReset">Reset</button>
+    </div>
+    <fieldset class="cl-group"><legend>Before the holidays — by Fri Dec 18</legend>
+      <div class="cl-item"><input type="checkbox" id="cl-auth" data-key="auth"><label for="cl-auth">Written authorisation in place for holiday hunts and scans (scope, time windows, contacts).</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-oncall" data-key="oncall"><label for="cl-oncall">On-call schedule filled with real names, with a backup for every slot, and phone numbers verified.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-ir" data-key="ir"><label for="cl-ir">IR retainer or hotline number tested; escalation tree (management, legal, comms) stored where it can be read offline.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-oob" data-key="oob"><label for="cl-oob">Out-of-band communication channel agreed in case email and chat are compromised.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-alerts" data-key="alerts"><label for="cl-alerts">Alert routing tested end to end: a test alert reaches the on-call phone.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-logs" data-key="logs"><label for="cl-logs">All DCs, servers, firewalls, VPN and EDR report to the SIEM; no source silent for more than 2 hours.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-retention" data-key="retention"><label for="cl-retention">Log retention covers the full holiday window plus follow-up time (ideally 90 days or more).</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-audit" data-key="audit"><label for="cl-audit">Audit policy and logging verified: 4688 with command line, PowerShell script block logging, Sysmon on servers and DCs.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-edr" data-key="edr"><label for="cl-edr">EDR coverage verified on all endpoints; tamper protection on; unhealthy or non-reporting sensors listed and fixed.</label></div>
+    </fieldset>
+    <fieldset class="cl-group"><legend>Hunts to complete (steps 1–4)</legend>
+      <div class="cl-item"><input type="checkbox" id="cl-hunt1" data-key="hunt1"><label for="cl-hunt1">Step 1 — Outbound traffic: beaconing, DNS anomalies and large uploads reviewed; findings logged.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-hunt2" data-key="hunt2"><label for="cl-hunt2">Step 2 — Accounts: privileged group membership reviewed and saved as a baseline; stale admin accounts disabled; service-account use checked.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-hunt3" data-key="hunt3"><label for="cl-hunt3">Step 3 — Persistence: Autoruns baseline of servers and DCs saved; unapproved remote access tools removed.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-hunt4" data-key="hunt4"><label for="cl-hunt4">Step 4 — Exposure: authorised scan done; CISA KEV cross-checked; exposed VPN, firewall, Citrix / Horizon and Exchange patched or mitigated; unnecessary public RDP / SMB closed.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-shodan" data-key="shodan"><label for="cl-shodan">Public IPs and domains reviewed on Shodan; anything unexpected explained or removed.</label></div>
+    </fieldset>
+    <fieldset class="cl-group"><legend>Quick wins and hardening</legend>
+      <div class="cl-item"><input type="checkbox" id="cl-mfa" data-key="mfa"><label for="cl-mfa">MFA enforced and tested on VPN, email, remote access and all admin accounts.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-canary" data-key="canary"><label for="cl-canary">Canary accounts or tokens deployed and test-triggered so the alert reaches the team.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-ad" data-key="ad"><label for="cl-ad">BloodHound or PingCastle audit reviewed; the shortest paths to Domain Admin fixed or monitored.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-backup" data-key="backup"><label for="cl-backup">Offline or immutable backups verified and a restore test done recently.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-freeze" data-key="freeze"><label for="cl-freeze">Change-freeze rules and an emergency change process agreed, so that urgent patches are not blocked.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-awareness" data-key="awareness"><label for="cl-awareness">Staff reminder sent about holiday phishing, fake deliveries and urgent payment requests.</label></div>
+    </fieldset>
+    <fieldset class="cl-group"><legend>During the break (Dec 20 – Jan 6)</legend>
+      <div class="cl-item"><input type="checkbox" id="cl-daily" data-key="daily"><label for="cl-daily">Daily 15-minute mini-hunt done and logged (see schedule).</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-handover" data-key="handover"><label for="cl-handover">Shift handover notes written for every on-call change.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-peak" data-key="peak"><label for="cl-peak">Extra attention on peak-risk days: Dec 24–26 and Dec 31 – Jan 1.</label></div>
+    </fieldset>
+    <fieldset class="cl-group"><legend>After the break — by Wed Jan 6</legend>
+      <div class="cl-item"><input type="checkbox" id="cl-review" data-key="review"><label for="cl-review">Review changes made over the break: new accounts, group changes, services, tasks, new exposed ports.</label></div>
+      <div class="cl-item"><input type="checkbox" id="cl-lessons" data-key="lessons"><label for="cl-lessons">Retrospective held; baselines refreshed; gaps turned into tickets.</label></div>
+    </fieldset>
+  </div>
+</section>
+
+<section id="schedule" class="section" aria-labelledby="sc-h">
+  <div class="wrap">
+    <h2 id="sc-h">Holiday on-call &amp; hunt schedule</h2>
+    <p class="section-lead">A template covering <strong>Sun Dec 20 – Wed Jan 6</strong>. <strong>All names below are examples</strong> — click a cell to replace them. Edits are stored in this browser only; print or copy the table into your rota tool when final.</p>
+    <p class="note warn" role="note"><strong>Placeholders:</strong> “Analyst A (example)” and similar entries are not real people. Replace them, then verify phone numbers and escalation paths before Dec 20.</p>
+    <div class="twocol mini">
+      <div class="panel">
+        <h3>Daily 15-minute mini-hunt</h3>
+        <ol class="small">
+          <li>Any <code>1102</code> / <code>104</code> log clears, or EDR / AV tamper alerts?</li>
+          <li>New members in privileged groups (<code>4728</code>, <code>4732</code>, <code>4756</code>) or new accounts (<code>4720</code>)?</li>
+          <li>Top outbound talkers by volume, and new rare destinations?</li>
+          <li>Any log source silent for more than 2 hours?</li>
+          <li>New services / scheduled tasks on servers and DCs (<code>7045</code>, <code>4698</code>)?</li>
+          <li>Log findings and handover notes; escalate red flags immediately.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h3>Escalation (fill in)</h3>
+        <ul class="small">
+          <li>Primary on-call → Secondary within <span class="ph" contenteditable="true" data-key="esc-primary" role="textbox" aria-label="Primary escalation minutes (editable)">15</span> min if no response.</li>
+          <li>IR lead: <span class="ph" contenteditable="true" data-key="esc-ir" role="textbox" aria-label="IR lead contact (editable)">[name / phone — example]</span></li>
+          <li>Management / legal / comms: <span class="ph" contenteditable="true" data-key="esc-mgmt" role="textbox" aria-label="Management contact (editable)">[names / phones — example]</span></li>
+          <li>Rows marked <span class="tag peak">Peak risk</span> are the highest-risk days. Staff and review accordingly.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="progressbar tight">
+      <button type="button" class="btn small" id="scPrint" data-print="schedule">Print schedule</button>
+      <button type="button" class="btn small ghost" id="scReset">Reset names to examples</button>
+    </div>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Holiday schedule table, scrollable">
+      <table id="scheduleTable">
+        <caption class="sr">Holiday on-call and hunt schedule, 20 December to 6 January (example names)</caption>
+        <thead><tr><th scope="col">Date</th><th scope="col">Primary on-call</th><th scope="col">Secondary / IR backup</th><th scope="col">Hunt focus</th><th scope="col">Notes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><time datetime="2026-12-20">Sun Dec 20</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-20" data-default="Analyst A (example)" aria-label="Primary on-call for Sun Dec 20 (editable example)">Analyst A (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-20" data-default="IR lead (example)" aria-label="Secondary for Sun Dec 20 (editable example)">IR lead (example)</td><td>Handover + baseline snapshot</td><td>Save baselines: admin groups, Autoruns diff, exposed ports. Confirm contacts.</td></tr>
+          <tr><th scope="row"><time datetime="2026-12-21">Mon Dec 21</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-21" data-default="Analyst A (example)" aria-label="Primary on-call for Mon Dec 21 (editable example)">Analyst A (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-21" data-default="IR lead (example)" aria-label="Secondary for Mon Dec 21 (editable example)">IR lead (example)</td><td>Step 1 — Outbound traffic</td><td>Beaconing, rare DNS, large uploads.</td></tr>
+          <tr><th scope="row"><time datetime="2026-12-22">Tue Dec 22</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-22" data-default="Analyst B (example)" aria-label="Primary on-call for Tue Dec 22 (editable example)">Analyst B (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-22" data-default="IR lead (example)" aria-label="Secondary for Tue Dec 22 (editable example)">IR lead (example)</td><td>Step 2 — Accounts &amp; logins</td><td>Privileged groups, 4625→4624, Kerberoasting.</td></tr>
+          <tr><th scope="row"><time datetime="2026-12-23">Wed Dec 23</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-23" data-default="Analyst B (example)" aria-label="Primary on-call for Wed Dec 23 (editable example)">Analyst B (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-23" data-default="IR lead (example)" aria-label="Secondary for Wed Dec 23 (editable example)">IR lead (example)</td><td>Step 3 — Persistence</td><td>New services/tasks, remote tools. Final pre-holiday check.</td></tr>
+          <tr class="peakrow"><th scope="row"><time datetime="2026-12-24">Thu Dec 24</time> <span class="tag peak">Peak risk</span></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-24" data-default="Analyst C (example)" aria-label="Primary on-call for Thu Dec 24 (editable example)">Analyst C (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-24" data-default="IR lead (example)" aria-label="Secondary for Thu Dec 24 (editable example)">IR lead (example)</td><td>Mini-hunt + log health</td><td>Peak risk. Verify sensors and log flow in the morning and evening.</td></tr>
+          <tr class="peakrow"><th scope="row"><time datetime="2026-12-25">Fri Dec 25</time> <span class="tag peak">Peak risk</span></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-25" data-default="Analyst C (example)" aria-label="Primary on-call for Fri Dec 25 (editable example)">Analyst C (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-25" data-default="IR lead (example)" aria-label="Secondary for Fri Dec 25 (editable example)">IR lead (example)</td><td>Mini-hunt + log health</td><td>Peak risk. Red-flag detections must reach on-call.</td></tr>
+          <tr class="peakrow"><th scope="row"><time datetime="2026-12-26">Sat Dec 26</time> <span class="tag peak">Peak risk</span></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-26" data-default="Analyst D (example)" aria-label="Primary on-call for Sat Dec 26 (editable example)">Analyst D (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-26" data-default="Senior analyst (example)" aria-label="Secondary for Sat Dec 26 (editable example)">Senior analyst (example)</td><td>Mini-hunt + log health</td><td>Peak risk. Review the three-day window for new accounts and tasks.</td></tr>
+          <tr><th scope="row"><time datetime="2026-12-27">Sun Dec 27</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-27" data-default="Analyst D (example)" aria-label="Primary on-call for Sun Dec 27 (editable example)">Analyst D (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-27" data-default="Senior analyst (example)" aria-label="Secondary for Sun Dec 27 (editable example)">Senior analyst (example)</td><td>Mini-hunt</td><td>Check egress volume against baseline.</td></tr>
+          <tr><th scope="row"><time datetime="2026-12-28">Mon Dec 28</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-28" data-default="Analyst A (example)" aria-label="Primary on-call for Mon Dec 28 (editable example)">Analyst A (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-28" data-default="Senior analyst (example)" aria-label="Secondary for Mon Dec 28 (editable example)">Senior analyst (example)</td><td>Step 4 — Exposure</td><td>Authorised scan window (if approved); KEV check for new entries.</td></tr>
+          <tr><th scope="row"><time datetime="2026-12-29">Tue Dec 29</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-29" data-default="Analyst A (example)" aria-label="Primary on-call for Tue Dec 29 (editable example)">Analyst A (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-29" data-default="Senior analyst (example)" aria-label="Secondary for Tue Dec 29 (editable example)">Senior analyst (example)</td><td>Step 1 — Outbound traffic</td><td>Repeat the egress hunt on holiday traffic.</td></tr>
+          <tr><th scope="row"><time datetime="2026-12-30">Wed Dec 30</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-30" data-default="Analyst B (example)" aria-label="Primary on-call for Wed Dec 30 (editable example)">Analyst B (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-30" data-default="Senior analyst (example)" aria-label="Secondary for Wed Dec 30 (editable example)">Senior analyst (example)</td><td>Step 2 — Accounts &amp; logins</td><td>Review logons at odd hours; service accounts used interactively.</td></tr>
+          <tr class="peakrow"><th scope="row"><time datetime="2026-12-31">Thu Dec 31</time> <span class="tag peak">Peak risk</span></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2026-12-31" data-default="Analyst B (example)" aria-label="Primary on-call for Thu Dec 31 (editable example)">Analyst B (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2026-12-31" data-default="Senior analyst (example)" aria-label="Secondary for Thu Dec 31 (editable example)">Senior analyst (example)</td><td>Mini-hunt + log health</td><td>Peak risk. Brief the evening on-call before midnight.</td></tr>
+          <tr class="peakrow"><th scope="row"><time datetime="2027-01-01">Fri Jan 1</time> <span class="tag peak">Peak risk</span></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2027-01-01" data-default="Analyst C (example)" aria-label="Primary on-call for Fri Jan 1 (editable example)">Analyst C (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2027-01-01" data-default="IR lead (example)" aria-label="Secondary for Fri Jan 1 (editable example)">IR lead (example)</td><td>Mini-hunt + log health</td><td>Peak risk. Expect low staffing across the organisation.</td></tr>
+          <tr><th scope="row"><time datetime="2027-01-02">Sat Jan 2</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2027-01-02" data-default="Analyst C (example)" aria-label="Primary on-call for Sat Jan 2 (editable example)">Analyst C (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2027-01-02" data-default="IR lead (example)" aria-label="Secondary for Sat Jan 2 (editable example)">IR lead (example)</td><td>Mini-hunt</td><td>Check changes since Dec 31.</td></tr>
+          <tr><th scope="row"><time datetime="2027-01-03">Sun Jan 3</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2027-01-03" data-default="Analyst D (example)" aria-label="Primary on-call for Sun Jan 3 (editable example)">Analyst D (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2027-01-03" data-default="IR lead (example)" aria-label="Secondary for Sun Jan 3 (editable example)">IR lead (example)</td><td>Mini-hunt + handover prep</td><td>Prepare back-to-work review list.</td></tr>
+          <tr><th scope="row"><time datetime="2027-01-04">Mon Jan 4</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2027-01-04" data-default="Analyst D (example)" aria-label="Primary on-call for Mon Jan 4 (editable example)">Analyst D (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2027-01-04" data-default="IR lead (example)" aria-label="Secondary for Mon Jan 4 (editable example)">IR lead (example)</td><td>Step 3 — Persistence</td><td>Back-to-work: diff Autoruns baselines; watch for phishing wave.</td></tr>
+          <tr><th scope="row"><time datetime="2027-01-05">Tue Jan 5</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2027-01-05" data-default="Analyst A (example)" aria-label="Primary on-call for Tue Jan 5 (editable example)">Analyst A (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2027-01-05" data-default="IR lead (example)" aria-label="Secondary for Tue Jan 5 (editable example)">IR lead (example)</td><td>Step 4 — Exposure</td><td>New KEV entries and patch status after the break.</td></tr>
+          <tr><th scope="row"><time datetime="2027-01-06">Wed Jan 6</time></th><td class="ed" contenteditable="true" role="textbox" data-key="sc-p-2027-01-06" data-default="Analyst A (example)" aria-label="Primary on-call for Wed Jan 6 (editable example)">Analyst A (example)</td><td class="ed" contenteditable="true" role="textbox" data-key="sc-s-2027-01-06" data-default="IR lead (example)" aria-label="Secondary for Wed Jan 6 (editable example)">IR lead (example)</td><td>Retrospective + close-out</td><td>Refresh baselines; turn gaps into tickets.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="tools" class="section alt" aria-labelledby="tl-h">
+  <div class="wrap">
+    <h2 id="tl-h">Tools overview</h2>
+    <p class="section-lead">Mix of commercial and free tools. Links go to the vendors' own sites. Use what you already license before adding something new.</p>
+    <div class="cards four">
+      <article class="card tool"><p class="tcat">Detect</p><h3>EDR</h3><p>Microsoft Defender for Endpoint, CrowdStrike Falcon, SentinelOne. Catches most living-off-the-land activity and provides host isolation.</p><a href="https://learn.microsoft.com/defender-endpoint/" target="_blank" rel="noopener noreferrer">Defender for Endpoint docs <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Collect</p><h3>Sysmon + SIEM</h3><p>Sysinternals Sysmon feeds rich host telemetry into Microsoft Sentinel, Splunk or Wazuh (free), so logs survive on a central server.</p><a href="https://learn.microsoft.com/sysinternals/downloads/sysmon" target="_blank" rel="noopener noreferrer">Sysmon <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Collect</p><h3>Wazuh</h3><p>Free, open-source XDR / SIEM with agents for Windows and Linux, file integrity monitoring and vulnerability detection.</p><a href="https://wazuh.com/" target="_blank" rel="noopener noreferrer">wazuh.com <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Network</p><h3>Zeek &amp; Suricata</h3><p>Network detection on a SPAN port: Zeek writes rich connection and DNS logs, Suricata adds signature-based alerts. Add RITA for beacon scoring.</p><a href="https://zeek.org/" target="_blank" rel="noopener noreferrer">zeek.org <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Identity</p><h3>BloodHound</h3><p>Maps Active Directory attack paths to Domain Admin. Run the Community Edition collectors only with approval.</p><a href="https://github.com/SpecterOps/BloodHound" target="_blank" rel="noopener noreferrer">BloodHound CE <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Identity</p><h3>PingCastle</h3><p>Quick AD security health-check and risk score, with a prioritised list of misconfigurations.</p><a href="https://www.pingcastle.com/" target="_blank" rel="noopener noreferrer">pingcastle.com <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Deception</p><h3>Canary tokens</h3><p>Canary accounts, files and tokens that alert the moment an intruder touches them. Cheap, low-noise, high-signal.</p><a href="https://canarytokens.org/" target="_blank" rel="noopener noreferrer">canarytokens.org <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Hosts</p><h3>Sysinternals Autoruns</h3><p>Lists everything that starts automatically: tasks, services, Run keys, WMI. Includes a command-line version and signature checks.</p><a href="https://learn.microsoft.com/sysinternals/downloads/autoruns" target="_blank" rel="noopener noreferrer">Autoruns <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Exposure</p><h3>nmap</h3><p>The standard port and service scanner. Use only inside the approved scope.</p><a href="https://nmap.org/" target="_blank" rel="noopener noreferrer">nmap.org <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Exposure</p><h3>Nessus / OpenVAS / Qualys</h3><p>Vulnerability scanners to find unpatched services. OpenVAS (Greenbone Community Edition) is free.</p><a href="https://www.greenbone.net/en/community-edition/" target="_blank" rel="noopener noreferrer">Greenbone / OpenVAS <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Exposure</p><h3>Shodan</h3><p>See your internet-facing hosts as outsiders see them: open ports, banners, certificates.</p><a href="https://www.shodan.io/" target="_blank" rel="noopener noreferrer">shodan.io <span class="sr">(opens in a new tab)</span> ↗</a></article>
+      <article class="card tool"><p class="tcat">Exposure</p><h3>CISA KEV catalog</h3><p>Vulnerabilities known to be exploited in the wild. Patch these first, especially on VPNs, firewalls, Citrix / Horizon and Exchange.</p><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA Known Exploited Vulnerabilities Catalog <span class="sr">(opens in a new tab)</span> ↗</a></article>
+    </div>
+  </div>
+</section>
+
+<section id="authorisation" class="section" aria-labelledby="au-h">
+  <div class="wrap">
+    <div class="panel auth">
+      <h2 id="au-h">Authorisation &amp; ethics notice</h2>
+      <p><strong>Only run scans and hunts that your security team or management has explicitly authorised.</strong> On a work network, port scans, vulnerability scans, log searches across other people's data and memory captures can disrupt services, expose personal data and, without permission, break the law or company policy.</p>
+      <ul>
+        <li>Get written approval for scope (systems, IP ranges, accounts), method and time window, including holiday windows.</li>
+        <li>Handle log and user data on a need-to-know basis and follow privacy rules. Keep findings confidential until IR and management decide who is told.</li>
+        <li>Scan only assets you own or have permission to test. Never test third parties or internet ranges that are not yours.</li>
+        <li>If you find something serious, stop, preserve evidence and escalate. Do not "fight back" or access the attacker's systems.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>Threat Hunt Team</strong> · Holiday readiness playbook · <span id="year">2026</span></p>
+    <p class="fine">Static page: no trackers, no cookies, no external requests. The only data stored is checklist and schedule edits in your browser's localStorage. Queries are illustrative examples and come with no warranty; validate them in your environment. Content is derived from the team's Network Threat Hunting Guide.</p>
+    <p class="fine"><a href="#top">Back to top ↑</a></p>
+  </div>
+</footer>
+</body>
+</html>
